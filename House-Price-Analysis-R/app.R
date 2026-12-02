@@ -146,7 +146,7 @@ rf_predictions <- predict(
 )
 
 calculate_metrics <- function(actual, predicted) {
- 
+  
   data.frame(
     MAE = mean(abs(actual - predicted)),
     RMSE = sqrt(mean((actual - predicted)^2)),
@@ -189,20 +189,20 @@ performance <- data.frame(
 # ==============================================================
 
 predict_property <- function(values, model_name) {
- 
+  
   new_data <- as.data.frame(values)
- 
+  
   for (col in factor_columns) {
-   
+    
     new_data[[col]] <- factor(
       new_data[[col]],
       levels = levels(housing[[col]])
     )
-   
+    
   }
- 
+  
   if (model_name == "Random Forest") {
-   
+    
     return(
       as.numeric(
         predict(
@@ -211,16 +211,16 @@ predict_property <- function(values, model_name) {
         )
       )
     )
-   
+    
   }
- 
+  
   as.numeric(
     predict(
       linear_model,
       newdata = new_data
     )
   )
- 
+  
 }
 
 # ==============================================================
@@ -228,20 +228,20 @@ predict_property <- function(values, model_name) {
 # ==============================================================
 
 ui <- fluidPage(
- 
+  
   tags$head(
-   
+    
     tags$title("REALTY INSIGHT PRO"),
-   
+    
     tags$meta(
       name = "viewport",
       content = "width=device-width, initial-scale=1"
     ),
-   
+    
     # ----------------------------------------------------------
     # CSS DESIGN AND ANIMATIONS
     # ----------------------------------------------------------
-   
+    
     tags$style(HTML("
 
       * {
@@ -613,11 +613,11 @@ ui <- fluidPage(
       }
 
     ")),
-   
+    
     # ----------------------------------------------------------
     # CAMERA + VOICE JAVASCRIPT
     # ----------------------------------------------------------
-   
+    
     tags$script(HTML("
 
       // CAMERA
@@ -960,242 +960,283 @@ ui <- fluidPage(
         }
       );
 
+      // Read the selected file in the browser and resize it before previewing.
+      // This avoids sending a very large base64 image back to the Shiny server.
+      document.addEventListener('change', function(event) {
+        const input = event.target;
+        if (!input || input.id !== 'property_upload' || !input.files || !input.files[0]) return;
+        const file = input.files[0];
+        if (!/^image\\/(jpeg|png|webp)$/i.test(file.type)) {
+          cameraError('Please select a JPG, PNG or WEBP image.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(loadEvent) {
+          const sourceImage = new Image();
+          sourceImage.onload = function() {
+            const maxSide = 2000;
+            const scale = Math.min(1, maxSide / Math.max(sourceImage.width, sourceImage.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(sourceImage.width * scale));
+            canvas.height = Math.max(1, Math.round(sourceImage.height * scale));
+            const context = canvas.getContext('2d');
+            context.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+            capturedImage = canvas.toDataURL('image/jpeg', 0.88);
+            const image = document.getElementById('captured_image');
+            image.onload = function() {
+              image.style.display = 'block';
+              cameraStatus('Uploaded image ready. Select two reference points, then land boundary points.');
+            };
+            image.src = capturedImage;
+            cameraMode = 'reference';
+            Shiny.setInputValue('captured_photo', {
+              source: 'upload', width: canvas.width, height: canvas.height,
+              name: file.name, timestamp: Date.now()
+            }, {priority: 'event'});
+          };
+          sourceImage.onerror = function() { cameraError('The selected image could not be decoded.'); };
+          sourceImage.src = loadEvent.target.result;
+        };
+        reader.onerror = function() { cameraError('Unable to read the selected image.'); };
+        reader.readAsDataURL(file);
+      });
+
       window.addEventListener(
         'beforeunload',
         stopCamera
       );
 
     "))
-   
+    
   ),
- 
+  
   # ============================================================
   # SIDEBAR
   # ============================================================
- 
+  
   div(
     id = "sidebar",
-   
+    
     div(
       class = "brand",
       "🏠 REALTY INSIGHT PRO"
     ),
-   
+    
     div(
       class = "brand-sub",
       "PROPERTY INTELLIGENCE SYSTEM"
     ),
-   
+    
     div(
       class = "nav-heading",
       "NAVIGATION"
     ),
-   
+    
     actionButton(
       "nav_dashboard",
       "◈  Command Center",
       class = "nav-button active"
     ),
-   
+    
     actionButton(
       "nav_performance",
       "▥  Model Performance",
       class = "nav-button"
     ),
-   
+    
     actionButton(
       "nav_prediction",
       "⌂  Property Prediction",
       class = "nav-button"
     ),
-   
+    
     actionButton(
       "nav_camera",
       "▣  Camera & Land",
       class = "nav-button"
     ),
-   
+    
     actionButton(
       "nav_ai",
       "✧  Realty AI Assistant",
       class = "nav-button"
     ),
-   
+    
     actionButton(
       "nav_data",
       "▤  Housing Dataset",
       class = "nav-button"
     ),
-   
+    
     div(
       class = "nav-heading",
       style = "margin-top:35px;",
       "SYSTEM STATUS"
     ),
-   
+    
     div(
       class = "system-pill",
       "● SYSTEM ONLINE"
     ),
-   
+    
     p(
       style = "color:#a5bdce;font-size:11px;margin-top:18px;",
       "REALTY INSIGHT PRO"
     )
-   
+    
   ),
- 
+  
   # ============================================================
   # MAIN CONTENT
   # ============================================================
- 
+  
   div(
     id = "main_area",
-   
+    
     tabsetPanel(
       id = "main_tabs",
       type = "hidden",
-     
+      
       # ========================================================
       # DASHBOARD
       # ========================================================
-     
+      
       tabPanel(
         "Dashboard",
-       
+        
         h2("Command Center"),
-       
+        
         p(
           class = "subtitle",
           "Live overview of property records, machine learning and real-estate analytics."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           span(
             class = "status-pill",
             "🟢 Workflow engine online"
           ),
-         
+          
           span(
             style = "color:#61778d;margin-left:12px;",
             "Housing dataset loaded"
           )
-         
+          
         ),
-       
+        
         fluidRow(
-         
+          
           column(
             3,
-           
+            
             div(
               class = "metric-card",
-             
+              
               div(
                 class = "metric-label",
                 "PROPERTIES"
               ),
-             
+              
               div(
                 class = "metric-value",
                 textOutput("total_properties")
               ),
-             
+              
               div(
                 class = "metric-note",
                 "Available records"
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           column(
             3,
-           
+            
             div(
               class = "metric-card",
-             
+              
               div(
                 class = "metric-label",
                 "AVERAGE PRICE"
               ),
-             
+              
               div(
                 class = "metric-value",
                 textOutput("average_price")
               ),
-             
+              
               div(
                 class = "metric-note",
                 "Dataset average"
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           column(
             3,
-           
+            
             div(
               class = "metric-card",
-             
+              
               div(
                 class = "metric-label",
                 "BEST MODEL R²"
               ),
-             
+              
               div(
                 class = "metric-value",
                 textOutput("best_r2")
               ),
-             
+              
               div(
                 class = "metric-note",
                 "Test data performance"
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           column(
             3,
-           
+            
             div(
               class = "metric-card",
-             
+              
               div(
                 class = "metric-label",
                 "ML MODELS"
               ),
-             
+              
               div(
                 class = "metric-value",
                 "02"
               ),
-             
+              
               div(
                 class = "metric-note",
                 "Models trained"
               )
-             
+              
             )
-           
+            
           )
-         
+          
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           h3("Analytics Overview"),
-         
+          
           fluidRow(
-           
+            
             column(
               3,
               div(
@@ -1204,7 +1245,7 @@ ui <- fluidPage(
                 p("Housing records")
               )
             ),
-           
+            
             column(
               3,
               div(
@@ -1213,7 +1254,7 @@ ui <- fluidPage(
                 p("Regression models")
               )
             ),
-           
+            
             column(
               3,
               div(
@@ -1222,7 +1263,7 @@ ui <- fluidPage(
                 p("Property predictions")
               )
             ),
-           
+            
             column(
               3,
               div(
@@ -1231,268 +1272,268 @@ ui <- fluidPage(
                 p("Camera measurement")
               )
             )
-           
+            
           )
-         
+          
         ),
-       
+        
         fluidRow(
-         
+          
           column(
             6,
-           
+            
             div(
               class = "panel",
-             
+              
               h3("House Price Distribution"),
-             
+              
               plotOutput(
                 "price_hist",
                 height = 280
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           column(
             6,
-           
+            
             div(
               class = "panel",
-             
+              
               h3("Area vs House Price"),
-             
+              
               plotOutput(
                 "area_plot",
                 height = 280
               )
-             
+              
             )
-           
+            
           )
-         
+          
         )
-       
+        
       ),
-     
+      
       # ========================================================
       # MODEL PERFORMANCE
       # ========================================================
-     
+      
       tabPanel(
         "Performance",
-       
+        
         h2("Model Performance"),
-       
+        
         p(
           class = "subtitle",
           "Evaluate and compare the trained machine learning models."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           DTOutput("performance_table")
-         
+          
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           h3("Model Comparison"),
-         
+          
           plotOutput(
             "model_plot",
             height = 350
           )
-         
+          
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           h3("Random Forest Feature Importance"),
-         
+          
           plotOutput(
             "importance_plot",
             height = 400
           )
-         
+          
         )
-       
+        
       ),
-     
+      
       # ========================================================
       # PROPERTY PREDICTION
       # ========================================================
-     
+      
       tabPanel(
         "Prediction",
-       
+        
         h2("Property Prediction"),
-       
+        
         p(
           class = "subtitle",
           "Enter the property details to estimate its price."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           fluidRow(
-           
+            
             column(
               4,
-             
+              
               numericInput(
                 "area",
                 "Area (sq ft)",
                 3000,
                 min = 100
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               numericInput(
                 "bedrooms",
                 "Bedrooms",
                 3,
                 min = 1
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               numericInput(
                 "bathrooms",
                 "Bathrooms",
                 2,
                 min = 1
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           fluidRow(
-           
+            
             column(
               4,
-             
+              
               numericInput(
                 "stories",
                 "Stories",
                 2,
                 min = 1
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "mainroad",
                 "Main Road",
                 choices = levels(housing$mainroad)
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "guestroom",
                 "Guest Room",
                 choices = levels(housing$guestroom)
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           fluidRow(
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "basement",
                 "Basement",
                 choices = levels(housing$basement)
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "hotwaterheating",
                 "Hot Water Heating",
                 choices = levels(housing$hotwaterheating)
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "airconditioning",
                 "Air Conditioning",
                 choices = levels(housing$airconditioning)
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           fluidRow(
-           
+            
             column(
               4,
-             
+              
               numericInput(
                 "parking",
                 "Parking Spaces",
                 1,
                 min = 0
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "prefarea",
                 "Preferred Area",
                 choices = levels(housing$prefarea)
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               selectInput(
                 "furnishingstatus",
                 "Furnishing Status",
                 choices = levels(housing$furnishingstatus)
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           selectInput(
             "prediction_model",
             "Prediction Model",
@@ -1501,109 +1542,120 @@ ui <- fluidPage(
               "Linear Regression"
             )
           ),
-         
+          
           actionButton(
             "predict_btn",
             "Calculate Property Price",
             class = "btn-primary"
           )
-         
+          
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           h3("Estimated Property Value"),
-         
+          
           h2(
             textOutput("prediction_result")
           )
-         
+          
         )
-       
+        
       ),
-     
+      
       # ========================================================
       # CAMERA AND LAND MEASUREMENT
       # ========================================================
-     
+      
       tabPanel(
         "Camera",
-       
+        
         h2("Live Camera & Land Measurement"),
-       
+        
         p(
           class = "subtitle",
-          "Capture a property image, calibrate a known distance and estimate land area."
+          "Upload an image or capture a photo, calibrate a known distance and estimate land area. Best results require a flat, near top-down image."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
+          h4("Upload a property / land image") ,
+          p("Choose JPG, JPEG, PNG or WEBP. The uploaded image will appear below and can be clicked for reference and boundary points."),
+          fileInput(
+            "property_upload",
+            "Choose property image",
+            accept = c(".jpg", ".jpeg", ".png", ".webp", "image/jpeg", "image/png", "image/webp"),
+            multiple = FALSE,
+            buttonLabel = "Browse image",
+            placeholder = "No image selected"
+          ),
+          p(style = "color:#9a5b18;font-size:12px;", "Tip: Upload a clear, top-down image of a flat plot where possible. A photo taken at an angle causes perspective distortion."),
           div(
             class = "camera-box",
-           
+            
             tags$video(
               id = "live_video",
               autoplay = NA,
               playsinline = NA,
               muted = NA
             )
-           
+            
           ),
-         
+          
           br(),
-         
+          
           fluidRow(
-           
+            
             column(
               4,
-             
+              
               tags$button(
                 "▶ Start Camera",
                 class = "btn btn-primary",
                 `data-camera-action` = "start"
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               tags$button(
                 "■ Stop Camera",
                 class = "btn btn-danger",
                 `data-camera-action` = "stop"
               )
-             
+              
             ),
-           
+            
             column(
               4,
-             
+              
               tags$button(
                 "📷 Capture Image",
                 class = "btn btn-primary",
                 `data-camera-action` = "capture"
               )
-             
+              
             )
-           
+            
           ),
-         
+          
           br(),
-         
+          
           textOutput("camera_status"),
-         
+          
           textOutput("camera_error")
-         
+          
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           h3("Captured Property Image"),
-         
+          
           tags$img(
             id = "captured_image",
             src = "",
@@ -1617,216 +1669,222 @@ ui <- fluidPage(
             ),
             alt = "Captured property image"
           ),
-         
+          
           br(),
-         
+          
           h4("Step 1: Reference Calibration"),
-         
+          
           p(
             "Select Reference Points and click two points on an object or distance whose real-world length is known."
           ),
-         
+          
           numericInput(
             "known_distance",
             "Known reference distance (metres)",
             10,
             min = 0.01
           ),
-         
+          
           tags$button(
             "Select Reference Points",
             class = "btn btn-primary",
             `data-camera-action` = "reference"
           ),
-         
+          
           br(),
           br(),
-         
+          
           h4("Step 2: Land Boundary"),
-         
+          
           p(
             "Select Boundary Points and click at least three boundary corners in order."
           ),
-         
+          
           tags$button(
             "Select Boundary Points",
             class = "btn btn-primary",
             `data-camera-action` = "boundary"
           ),
-         
+          
           br(),
           br(),
-         
+          
           actionButton(
             "undo_point",
             "Undo Last Point"
           ),
-         
+          
           tags$button(
             "Clear All Points",
             class = "btn btn-warning",
             `data-camera-action` = "clear"
           ),
-         
+          
           br(),
           br(),
-         
+          
           h4("Step 3: Calculate Area"),
-         
+          
           actionButton(
             "calculate_land",
             "Calculate Land Area",
             class = "btn-primary"
           ),
-         
+          
           br(),
           br(),
-         
+          
           verbatimTextOutput("land_result"),
-         
+          
           hr(),
-         
+          
           numericInput(
             "land_rate",
             "Land rate per square metre",
             1000,
             min = 0
           ),
-         
+          
           h3("Estimated Land Value"),
-         
+          
           h2(
             textOutput("land_value")
           ),
-         
+          actionButton(
+            "use_land_area",
+            "Use measured area in House Prediction (convert m² to sq ft)",
+            class = "btn-primary"
+          ),
+          p(style = "color:#61778d;font-size:12px;", "This copies the measured plot area into the prediction form. Only use it if the dataset's area field should represent this same area; plot area and built-up floor area are not necessarily the same."),
+          
           p(
             style = "color:#9a5b18;font-size:12px;",
             "Important: This is an approximate image-based estimate, not a certified land survey. Perspective distortion and camera angle can cause significant errors."
           )
-         
+          
         )
-       
+        
       ),
-     
+      
       # ========================================================
       # REALTY AI + VOICE ASSISTANT
       # ========================================================
-     
+      
       tabPanel(
         "AI",
-       
+        
         h2("Realty AI Assistant"),
-       
+        
         p(
           class = "subtitle",
           "Your AI assistant for property valuation, housing data, machine learning and real estate."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           uiOutput("groq_status"),
-         
+          
           br(),
-         
+          
           div(
             class = "chat-window",
-           
+            
             uiOutput("chat_messages")
-           
+            
           ),
-         
+          
           br(),
-         
+          
           textAreaInput(
             "chat_input",
             "Enter your question",
             rows = 3,
             placeholder = "Ask Realty AI anything about your property..."
           ),
-         
+          
           actionButton(
             "send_chat",
             "Send Message",
             class = "btn-primary"
           ),
-         
+          
           actionButton(
             "clear_chat",
             "Clear Chat"
           ),
-         
+          
           hr(),
-         
+          
           div(
             class = "voice-panel",
-           
+            
             div(
               class = "voice-icon",
               "🎙️"
             ),
-           
+            
             h3(
               style = "color:white;",
               "REALTY VOICE ASSISTANT"
             ),
-           
+            
             p(
               "Speak your question and listen to the AI response."
             ),
-           
+            
             actionButton(
               "voice_input",
               "🎙 Speak Question",
               class = "btn-primary"
             ),
-           
+            
             actionButton(
               "voice_stop",
               "■ Stop Voice"
             ),
-           
+            
             checkboxInput(
               "voice_reply",
               "Speak AI responses automatically",
               value = TRUE
             ),
-           
+            
             textOutput("voice_status")
-           
+            
           )
-         
+          
         )
-       
+        
       ),
-     
+      
       # ========================================================
       # DATASET
       # ========================================================
-     
+      
       tabPanel(
         "Data",
-       
+        
         h2("Housing Dataset"),
-       
+        
         p(
           class = "subtitle",
           "Explore the dataset used to train the prediction models."
         ),
-       
+        
         div(
           class = "panel",
-         
+          
           DTOutput("housing_table")
-         
+          
         )
-       
+        
       )
-     
+      
     )
-   
+    
   )
- 
+  
 )
 
 # ==============================================================
@@ -1834,11 +1892,11 @@ ui <- fluidPage(
 # ==============================================================
 
 server <- function(input, output, session) {
- 
+  
   # ------------------------------------------------------------
   # NAVIGATION
   # ------------------------------------------------------------
- 
+  
   observeEvent(
     input$nav_dashboard,
     {
@@ -1849,7 +1907,7 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   observeEvent(
     input$nav_performance,
     {
@@ -1860,7 +1918,7 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   observeEvent(
     input$nav_prediction,
     {
@@ -1871,7 +1929,7 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   observeEvent(
     input$nav_camera,
     {
@@ -1882,7 +1940,7 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   observeEvent(
     input$nav_ai,
     {
@@ -1893,7 +1951,7 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   observeEvent(
     input$nav_data,
     {
@@ -1904,66 +1962,66 @@ server <- function(input, output, session) {
       )
     }
   )
- 
+  
   # ------------------------------------------------------------
   # DASHBOARD METRICS
   # ------------------------------------------------------------
- 
+  
   output$total_properties <- renderText({
-   
+    
     format(
       nrow(housing),
       big.mark = ","
     )
-   
+    
   })
- 
+  
   output$average_price <- renderText({
-   
+    
     format(
       round(mean(housing$price), 0),
       big.mark = ","
     )
-   
+    
   })
- 
+  
   output$best_r2 <- renderText({
-   
+    
     paste0(
       round(max(performance$R2) * 100, 1),
       "%"
     )
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # DASHBOARD CHARTS
   # ------------------------------------------------------------
- 
+  
   output$price_hist <- renderPlot({
-   
+    
     ggplot(
       housing,
       aes(x = price)
     ) +
-     
+      
       geom_histogram(
         bins = 30,
         fill = "#0aa0ad",
         color = "white"
       ) +
-     
+      
       labs(
         x = "House Price",
         y = "Number of Properties"
       ) +
-     
+      
       theme_minimal(base_size = 13)
-   
+    
   })
- 
+  
   output$area_plot <- renderPlot({
-   
+    
     ggplot(
       housing,
       aes(
@@ -1971,33 +2029,33 @@ server <- function(input, output, session) {
         y = price
       )
     ) +
-     
+      
       geom_point(
         color = "#0aa0ad",
         alpha = .7
       ) +
-     
+      
       geom_smooth(
         method = "lm",
         se = FALSE,
         color = "#e6a23c"
       ) +
-     
+      
       labs(
         x = "Area",
         y = "House Price"
       ) +
-     
+      
       theme_minimal(base_size = 13)
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # MODEL PERFORMANCE
   # ------------------------------------------------------------
- 
+  
   output$performance_table <- renderDT({
-   
+    
     datatable(
       performance,
       rownames = FALSE,
@@ -2006,31 +2064,31 @@ server <- function(input, output, session) {
         searching = FALSE
       )
     )
-   
+    
   })
- 
+  
   output$model_plot <- renderPlot({
-   
+    
     performance_long <- data.frame(
-     
+      
       Model = rep(
         performance$Model,
         times = 3
       ),
-     
+      
       Metric = rep(
         c("MAE", "RMSE", "R2"),
         each = nrow(performance)
       ),
-     
+      
       Value = c(
         performance$MAE,
         performance$RMSE,
         performance$R2
       )
-     
+      
     )
-   
+    
     ggplot(
       performance_long,
       aes(
@@ -2039,43 +2097,43 @@ server <- function(input, output, session) {
         fill = Model
       )
     ) +
-     
+      
       geom_col() +
-     
+      
       facet_wrap(
         ~Metric,
         scales = "free_y"
       ) +
-     
+      
       scale_fill_manual(
         values = c(
           "#0aa0ad",
           "#e6a23c"
         )
       ) +
-     
+      
       theme_minimal(base_size = 12) +
-     
+      
       theme(
         legend.position = "none"
       )
-   
+    
   })
- 
+  
   output$importance_plot <- renderPlot({
-   
+    
     importance_data <- as.data.frame(
       randomForest::importance(rf_model)
     )
-   
+    
     importance_data$Feature <- rownames(
       importance_data
     )
-   
+    
     importance_data <- importance_data %>%
       arrange(desc(IncNodePurity)) %>%
       slice_head(n = 12)
-   
+    
     ggplot(
       importance_data,
       aes(
@@ -2083,62 +2141,62 @@ server <- function(input, output, session) {
         y = IncNodePurity
       )
     ) +
-     
+      
       geom_col(
         fill = "#0aa0ad"
       ) +
-     
+      
       coord_flip() +
-     
+      
       labs(
         x = "",
         y = "Importance"
       ) +
-     
+      
       theme_minimal()
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # PROPERTY PREDICTION
   # ------------------------------------------------------------
- 
+  
   prediction_value <- eventReactive(
     input$predict_btn,
     {
-     
+      
       values <- list(
-       
+        
         area = input$area,
         bedrooms = input$bedrooms,
         bathrooms = input$bathrooms,
         stories = input$stories,
-       
+        
         mainroad = input$mainroad,
         guestroom = input$guestroom,
         basement = input$basement,
-       
+        
         hotwaterheating = input$hotwaterheating,
         airconditioning = input$airconditioning,
-       
+        
         parking = input$parking,
         prefarea = input$prefarea,
         furnishingstatus = input$furnishingstatus
-       
+        
       )
-     
+      
       predict_property(
         values,
         input$prediction_model
       )
-     
+      
     }
   )
- 
+  
   output$prediction_result <- renderText({
-   
+    
     req(prediction_value())
-   
+    
     paste(
       "Estimated price:",
       format(
@@ -2147,137 +2205,150 @@ server <- function(input, output, session) {
       ),
       "dataset price units"
     )
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # CAMERA STATUS
   # ------------------------------------------------------------
- 
+  
   output$camera_status <- renderText({
-   
+    
     req(input$camera_status)
-   
+    
     input$camera_status
-   
+    
   })
- 
+  
   output$camera_error <- renderText({
-   
+    
     req(input$camera_error)
-   
+    
     paste(
       "Camera error:",
       input$camera_error
     )
-   
+    
   })
- 
+  
   # Store the captured photo information in the Shiny session.
   captured_photo <- reactiveVal(NULL)
- 
+  
   observeEvent(input$captured_photo, {
-   
+    
     captured_photo(
       input$captured_photo
     )
-   
+    
   })
- 
+  
+  # Accept uploaded images and load them into the same click-to-measure canvas.
+  observeEvent(input$property_upload, {
+    req(input$property_upload$datapath)
+    upload <- input$property_upload
+    mime <- tolower(upload$type)
+    allowed <- c("image/jpeg", "image/png", "image/webp")
+    validate(need(mime %in% allowed, "Please upload a JPG, PNG or WEBP image."))
+    validate(need(file.exists(upload$datapath), "The uploaded image could not be read."))
+    reference_points(data.frame(x = numeric(), y = numeric()))
+    boundary_points(data.frame(x = numeric(), y = numeric()))
+    showNotification("Image received. The browser preview is being prepared; click two reference points to calibrate it.", type = "message")
+  }, ignoreInit = TRUE)
+  
   # ------------------------------------------------------------
   # LAND POINTS
   # ------------------------------------------------------------
- 
+  
   reference_points <- reactiveVal(
     data.frame(
       x = numeric(),
       y = numeric()
     )
   )
- 
+  
   boundary_points <- reactiveVal(
     data.frame(
       x = numeric(),
       y = numeric()
     )
   )
- 
+  
   observeEvent(input$land_point, {
-   
+    
     point <- input$land_point
-   
+    
     if (
       is.null(point$x) ||
       is.null(point$y)
     ) {
       return()
     }
-   
+    
     new_point <- data.frame(
       x = as.numeric(point$x),
       y = as.numeric(point$y)
     )
-   
+    
     if (
       identical(
         point$mode,
         "reference"
       )
     ) {
-     
+      
       current <- reference_points()
-     
+      
       if (nrow(current) < 2) {
-       
+        
         reference_points(
           rbind(
             current,
             new_point
           )
         )
-       
+        
       }
-     
+      
     } else {
-     
+      
       current <- boundary_points()
-     
+      
       boundary_points(
         rbind(
           current,
           new_point
         )
       )
-     
+      
     }
-   
+    
   })
- 
+  
   observeEvent(input$clear_land_points, {
-   
+    
     reference_points(
       data.frame(
         x = numeric(),
         y = numeric()
       )
     )
-   
+    
     boundary_points(
       data.frame(
         x = numeric(),
         y = numeric()
       )
     )
-   
+    
   })
- 
+  
   observeEvent(input$undo_point, {
-   
+    
     boundary <- boundary_points()
     reference <- reference_points()
-   
+    
     if (nrow(boundary) > 0) {
-     
+      
       boundary_points(
         boundary[
           -nrow(boundary),
@@ -2285,9 +2356,9 @@ server <- function(input, output, session) {
           drop = FALSE
         ]
       )
-     
+      
     } else if (nrow(reference) > 0) {
-     
+      
       reference_points(
         reference[
           -nrow(reference),
@@ -2295,115 +2366,115 @@ server <- function(input, output, session) {
           drop = FALSE
         ]
       )
-     
+      
     }
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # LAND AREA CALCULATION
   # ------------------------------------------------------------
- 
+  
   calculate_polygon_area <- function(points) {
-   
+    
     if (nrow(points) < 3) {
       return(NA_real_)
     }
-   
+    
     x <- points$x
     y <- points$y
-   
+    
     n <- length(x)
-   
+    
     next_index <- c(
       2:n,
       1
     )
-   
+    
     abs(
       sum(
         x * y[next_index] -
           y * x[next_index]
       )
     ) / 2
-   
+    
   }
- 
+  
   land_area <- eventReactive(
     input$calculate_land,
     {
-     
+      
       reference <- reference_points()
       boundary <- boundary_points()
-     
+      
       validate(
-       
+        
         need(
           !is.null(captured_photo()),
           "Capture a photograph first."
         ),
-       
+        
         need(
           nrow(reference) == 2,
           "Select exactly two reference points."
         ),
-       
+        
         need(
           nrow(boundary) >= 3,
           "Select at least three boundary points."
         ),
-       
+        
         need(
           input$known_distance > 0,
           "Enter a valid reference distance."
         )
-       
+        
       )
-     
+      
       reference_pixels <- sqrt(
-       
+        
         (reference$x[2] - reference$x[1])^2 +
           (reference$y[2] - reference$y[1])^2
-       
+        
       )
-     
+      
       validate(
         need(
           reference_pixels > 0,
           "Reference points must be different."
         )
       )
-     
+      
       scale_factor <- input$known_distance /
         reference_pixels
-     
+      
       pixel_area <- calculate_polygon_area(
         boundary
       )
-     
+      
       pixel_area * scale_factor^2
-     
+      
     }
   )
- 
+  
   output$land_result <- renderText({
-   
+    
     req(land_area())
-   
+    
     paste(
       "Approximate land area:",
       round(land_area(), 2),
       "square metres"
     )
-   
+    
   })
- 
+  
   output$land_value <- renderText({
-   
+    
     req(land_area())
-   
+    
     value <- land_area() * input$land_rate
-   
+    
     paste(
       "Estimated land value:",
       format(
@@ -2411,15 +2482,27 @@ server <- function(input, output, session) {
         big.mark = ","
       )
     )
-   
+    
   })
- 
+  
+  observeEvent(input$use_land_area, {
+    area_m2 <- land_area()
+    req(is.finite(area_m2), area_m2 > 0)
+    area_sqft <- area_m2 * 10.7639104167
+    updateNumericInput(session, "area", value = round(area_sqft, 0))
+    updateTabsetPanel(session, "main_tabs", selected = "Prediction")
+    showNotification(
+      paste0("Copied ", round(area_m2, 2), " m² (", round(area_sqft, 0), " sq ft) to Property Prediction."),
+      type = "message", duration = 7
+    )
+  })
+  
   # ------------------------------------------------------------
   # HOUSING DATA TABLE
   # ------------------------------------------------------------
- 
+  
   output$housing_table <- renderDT({
-   
+    
     datatable(
       housing,
       options = list(
@@ -2427,168 +2510,168 @@ server <- function(input, output, session) {
         scrollX = TRUE
       )
     )
-   
+    
   })
- 
+  
   # ============================================================
   # GROQ AI CHATBOT
   # ============================================================
- 
+  
   chat_history <- reactiveVal(list())
- 
+  
   output$groq_status <- renderUI({
-   
+    
     api_key <- Sys.getenv("GROQ_API_KEY")
-   
+    
     if (nzchar(api_key)) {
-     
+      
       div(
         class = "status-pill",
         "● Groq AI connected"
       )
-     
+      
     } else {
-     
+      
       div(
         style = "color:#b45309;font-weight:700;",
         "Groq API key is missing. Configure GROQ_API_KEY."
       )
-     
+      
     }
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # DISPLAY CHAT MESSAGES
   # ------------------------------------------------------------
- 
+  
   output$chat_messages <- renderUI({
-   
+    
     history <- chat_history()
-   
+    
     if (length(history) == 0) {
-     
+      
       return(
         div(
           class = "chat-ai",
-         
+          
           strong("REALTY AI"),
-         
+          
           p(
             "Hello! I am Realty AI. Ask me about property valuation, house prices, machine learning or your dataset."
           )
-         
+          
         )
       )
-     
+      
     }
-   
+    
     tagList(
-     
+      
       lapply(
         history,
         function(item) {
-         
+          
           if (item$role == "user") {
-           
+            
             div(
               class = "chat-user",
-             
+              
               strong("YOU"),
-             
+              
               p(item$content)
-             
+              
             )
-           
+            
           } else {
-           
+            
             formatted_answer <- commonmark::markdown_html(
               item$content
             )
-           
+            
             div(
               class = "chat-ai",
-             
+              
               strong("REALTY AI"),
-             
+              
               HTML(formatted_answer)
-             
+              
             )
-           
+            
           }
-         
+          
         }
       )
-     
+      
     )
-   
+    
   })
- 
+  
   observeEvent(input$clear_chat, {
-   
+    
     chat_history(list())
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # VOICE INPUT
   # ------------------------------------------------------------
- 
+  
   observeEvent(input$voice_question, {
-   
+    
     updateTextAreaInput(
       session,
       "chat_input",
       value = input$voice_question
     )
-   
+    
   })
- 
+  
   output$voice_status <- renderText({
-   
+    
     req(input$voice_status)
-   
+    
     input$voice_status
-   
+    
   })
- 
+  
   # ------------------------------------------------------------
   # SEND GROQ MESSAGE
   # ------------------------------------------------------------
- 
+  
   observeEvent(input$send_chat, {
-   
+    
     question <- trimws(
       input$chat_input
     )
-   
+    
     if (!nzchar(question)) {
       return()
     }
-   
+    
     api_key <- trimws(
       Sys.getenv("GROQ_API_KEY")
     )
-   
+    
     if (!nzchar(api_key)) {
-     
+      
       showNotification(
         "GROQ_API_KEY is missing. Configure it in your server environment.",
         type = "error",
         duration = 8
       )
-     
+      
       return()
-     
+      
     }
-   
+    
     # Prevent accidental repeated submissions.
     if (isTRUE(isolate(chat_history()$busy))) {
       return()
     }
-   
+    
     old_history <- chat_history()
-   
+    
     new_history <- c(
       old_history,
       list(
@@ -2598,32 +2681,32 @@ server <- function(input, output, session) {
         )
       )
     )
-   
+    
     chat_history(new_history)
-   
+    
     updateTextAreaInput(
       session,
       "chat_input",
       value = ""
     )
-   
+    
     showNotification(
       "Realty AI is preparing your answer...",
       type = "message",
       duration = 2
     )
-   
+    
     recent_history <- tail(
       new_history,
       10
     )
-   
+    
     messages <- c(
-     
+      
       list(
         list(
           role = "system",
-         
+          
           content = paste(
             "You are Realty AI, the intelligent assistant of REALTY INSIGHT PRO.",
             "Help users understand property prices, house-price prediction,",
@@ -2634,28 +2717,28 @@ server <- function(input, output, session) {
             "Do not describe model predictions as guaranteed market prices.",
             "Camera land measurements are approximate and not legal surveys."
           )
-         
+          
         )
       ),
-     
+      
       lapply(
         recent_history,
         function(item) {
-         
+          
           list(
             role = item$role,
             content = item$content
           )
-         
+          
         }
       )
-     
+      
     )
-   
+    
     answer <- tryCatch({
-     
+      
       response <- request(GROQ_URL) %>%
-       
+        
         req_headers(
           Authorization = paste(
             "Bearer",
@@ -2663,7 +2746,7 @@ server <- function(input, output, session) {
           ),
           `Content-Type` = "application/json"
         ) %>%
-       
+        
         req_body_json(
           list(
             model = GROQ_MODEL,
@@ -2672,31 +2755,31 @@ server <- function(input, output, session) {
             max_tokens = 800
           )
         ) %>%
-       
+        
         req_timeout(45) %>%
-       
+        
         req_error(
           is_error = function(resp) FALSE
         ) %>%
-       
+        
         req_perform()
-     
+      
       status <- resp_status(response)
-     
+      
       body <- resp_body_json(
         response,
         simplifyVector = FALSE
       )
-     
+      
       if (status < 200 || status >= 300) {
-       
+        
         error_message <- tryCatch(
           body$error$message,
           error = function(e) {
             "Unknown Groq API error"
           }
         )
-       
+        
         stop(
           paste(
             "Groq API error:",
@@ -2705,29 +2788,29 @@ server <- function(input, output, session) {
             status
           )
         )
-       
+        
       }
-     
+      
       content <- body$choices[[1]]$message$content
-     
+      
       if (
         is.null(content) ||
         !nzchar(content)
       ) {
         stop("Groq returned an empty response.")
       }
-     
+      
       content
-     
+      
     }, error = function(e) {
-     
+      
       paste(
         "Unable to get a Groq response:",
         conditionMessage(e)
       )
-     
+      
     })
-   
+    
     chat_history(
       c(
         chat_history(),
@@ -2739,31 +2822,31 @@ server <- function(input, output, session) {
         )
       )
     )
-   
+    
     # ----------------------------------------------------------
     # AUTOMATIC VOICE RESPONSE
     # ----------------------------------------------------------
-   
+    
     if (isTRUE(input$voice_reply)) {
-     
+      
       # Remove common Markdown symbols before speaking.
       spoken_answer <- gsub(
         "[#*_`]",
         "",
         answer
       )
-     
+      
       session$sendCustomMessage(
         "speak-reply",
         list(
           text = spoken_answer
         )
       )
-     
+      
     }
-   
+    
   })
- 
+  
 }
 
 # ==============================================================
